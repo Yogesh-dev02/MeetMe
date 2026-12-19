@@ -1,5 +1,3 @@
-
 User-agent: *
 Allow: /
-
-Sitemap: https://yogesh-dev02.github.io/sitemap.xml
+Sitemap: https://meetme-community.pages.dev/sitemap.xml
