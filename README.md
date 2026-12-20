@@ -15,6 +15,23 @@ MeetMe is a social app for sharing posts and stories, chatting with friends and 
 
 The local server serves the web client only. The imported client can contact live services. Use test accounts and a separate backend for development. Keep service credentials out of browser code and Git.
 
+## Source downloads
+
+- [Web app and backend scripts (.zip)](https://github.com/Yogesh-dev02/MeetMe/archive/refs/heads/main.zip)
+- [Android Studio project (.zip)](https://github.com/Yogesh-dev02/MeetMe/archive/refs/heads/meet-me-android.zip)
+
+## Google Search Console
+
+[Open MeetMe in Search Console](https://search.google.com/search-console?resource_id=https%3A%2F%2Fmeetme-community.pages.dev%2F) · [Sitemap report](https://search.google.com/search-console/sitemaps?resource_id=https%3A%2F%2Fmeetme-community.pages.dev%2F)
+
+Sign in with a Google account that has access to the MeetMe property to view reports.
+
+| Published file | Repository source |
+| --- | --- |
+| [Sitemap](https://meetme-community.pages.dev/sitemap.xml) | [sitemap.xml](./sitemap.xml) |
+| [Crawler instructions](https://meetme-community.pages.dev/robots.txt) | [robots.txt](./robots.txt) |
+| [Site verification](https://meetme-community.pages.dev/google9e828e3ac6dacc19.html) | [Verification file](./google9e828e3ac6dacc19.html) |
+
 ## Run locally
 
 With Git and Python 3 installed, run the following commands.
