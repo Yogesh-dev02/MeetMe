@@ -5,3 +5,9 @@ local.properties
 *.jks
 *.keystore
 *.iml
+
+# Local Firebase configuration and release signing material
+app/google-services.json
+*.jks
+*.keystore
+keystore.properties
