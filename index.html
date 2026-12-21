@@ -4364,12 +4364,12 @@ function mmAndroidDownload({updatesOnly=false}={}){
   if(updatesOnly&&code===null)return
   let active=true,controller
   async function check(){if(document.hidden)return;controller?.abort();controller=new AbortController()
-   try{const result=await fetch(location.hostname==='localhost'||location.hostname==='127.0.0.1'?'./release.json':'https://meetme-community.pages.dev/release.json',{cache:'no-store',signal:controller.signal});if(!result.ok)return;const data=mmReleaseInfo(await result.json());if(active&&data)show(data)}catch{}
+   try{const result=await fetch('./release.json',{cache:'no-store',signal:controller.signal});if(!result.ok)return;const data=mmReleaseInfo(await result.json());if(active&&data)show(data)}catch{}
   }
   check();const interval=setInterval(check,900000);document.addEventListener('visibilitychange',check);window.addEventListener('online',check)
   return()=>{active=false;controller?.abort();clearInterval(interval);document.removeEventListener('visibilitychange',check);window.removeEventListener('online',check)}
  },[code,updatesOnly])
- if(!release||code!==null&&release.versionCode<=code||updatesOnly&&code===null)return null
+ if(!release||code!==null&&(release.channel!=='release'||release.versionCode<=code)||updatesOnly&&code===null)return null
  const url=new URL(release.apk,'https://meetme-community.pages.dev/').href
  return h('a',{className:'msApk mmReleaseLink',href:url,download:code===null?release.apk:undefined,rel:'noopener'},dmIcon('download',19),h('span',null,code===null?'Download Android APK':'Update available · Download latest version',h('small',null,'v'+release.versionName+' · Android 8+ · '+(release.channel==='release'?'Release':'Test build'))))
 }
