@@ -1,4 +1,6 @@
-# MeetMe
+# Meet Me Community — Social App by Yogesh Srivastava
+
+[Project overview, setup and Android guide](https://yogesh-dev02.github.io/Portfolio/projects/meetme-community/)
 
 [Web app](https://meetme-community.pages.dev/) · [Android source](https://github.com/Yogesh-dev02/MeetMe/tree/meet-me-android) · [Android 1.3 APK](./Meet-Me-1.3.apk)
 
