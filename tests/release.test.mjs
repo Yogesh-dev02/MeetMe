@@ -22,3 +22,24 @@ test('Edge Function parses as TypeScript',()=>{
  const code=fs.readFileSync(new URL('../push/index.ts',import.meta.url),'utf8');
  assert.ok(stripTypeScriptTypes(code,{mode:'transform'}).includes('sendNative'));
 });
+
+test('notification categories honor pause and category choices',()=>{
+ const start=html.indexOf('const mmNoticeDefaults='),end=html.indexOf('function mmNoticeCache(',start);
+ const prefs=JSON.stringify({messages:false,calls:true,pause_until:null});
+ let value=prefs;
+ const {mmNoticeAllowed}=new Function('localStorage','dmRead',html.slice(start,end)+'return {mmNoticeAllowed}')({getItem:()=>value},r=>r.data||{});
+ assert.equal(mmNoticeAllowed('a',{kind:'message'}),false);
+ assert.equal(mmNoticeAllowed('a',{kind:'message',data:{type:'call'}}),true);
+ assert.equal(mmNoticeAllowed('a',{kind:'follow'}),true);
+ value=JSON.stringify({pause_until:new Date(Date.now()+60000).toISOString()});
+ assert.equal(mmNoticeAllowed('a',{kind:'follow'}),false);
+ value=JSON.stringify({pause_until:'2000-01-01T00:00:00.000Z'});
+ assert.equal(mmNoticeAllowed('a',{kind:'follow'}),true);
+});
+test('public post music is label-free and post image saves are removed',()=>{
+ const media=html.slice(html.indexOf('function mmPicture('),html.indexOf('function mmPostList('));
+ assert.equal(media.includes('mmKeepPhoto'),false);
+ assert.ok(html.includes('mmSongPlayer,{song:_.song,privateLabel:true}'));
+ assert.ok(html.includes("privateLabel?'Play music'"));
+ assert.ok(html.includes('authLoaded(true)'));
+});
