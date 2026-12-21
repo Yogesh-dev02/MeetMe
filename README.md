@@ -6,6 +6,10 @@
 
 MeetMe is a social app for sharing posts and stories, chatting with friends and making calls.
 
+## Production deployment
+
+Cloudflare Pages currently builds the `meet-me/` directory of [Yogesh-dev02.github.io](https://github.com/Yogesh-dev02/Yogesh-dev02.github.io/tree/main/meet-me). Changes to this standalone source repository must be mirrored into that directory to update the live site. The production URL is the only canonical public app URL.
+
 ## Explore the project
 
 | Component | Where to start |
@@ -38,7 +42,7 @@ Sign in with a Google account that has access to the MeetMe property to view rep
 
 The app checks [release.json](./release.json) on launch, when returning to the foreground and while open. It only offers an Android update when the published versionCode exceeds the installed version. The current file points to the existing test APK (internal 1.2/versionCode 4 despite its historic filename). Do not change it until the signed upgrade APK is uploaded and verified on the live site.
 
-The Android 1.4 release candidate includes an improved photo capture/save/post flow, native Firebase notification integration, and memory-saving rendering. It is not an installed or verified store release. See [push setup](push/README.md) for native notification configuration and [Android source](https://github.com/Yogesh-dev02/MeetMe/tree/meet-me-android) for build/release checks.
+The Android 1.4 release candidate builds successfully in GitHub Actions (debug APK and unsigned AAB). Firebase project creation is pending; native closed-app push, release signing and physical-device tests are not yet complete. It includes an improved photo capture/save/post flow, native Firebase notification integration, and memory-saving rendering. It is not an installed or verified store release. See [push setup](push/README.md) for native notification configuration and [Android source](https://github.com/Yogesh-dev02/MeetMe/tree/meet-me-android) for build/release checks.
 
 ## Run locally
 
