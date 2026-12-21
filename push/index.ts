@@ -21,7 +21,7 @@ async function send(device:{endpoint:string,subscription_keys:any},keys:{publicK
  if(!valid(endpoint))throw new Error("Invalid push provider")
  const sub=device.subscription_keys
  const payload={topic,
-  ...(topic==="message"&&notice?{
+  ...((topic==="message"||topic==="call")&&notice?{
    sender:typeof notice.sender==="string"?notice.sender.slice(0,60):"",
    preview:typeof notice.preview==="string"?notice.preview.slice(0,140):""
   }:{})
