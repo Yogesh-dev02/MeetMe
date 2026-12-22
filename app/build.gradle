@@ -1,6 +1,22 @@
 plugins { id 'com.android.application' }
 if (file('google-services.json').exists()) { apply plugin: 'com.google.gms.google-services' }
+// Release signing is opt-in. All four inputs stay in the local process environment.
+def releaseKeys = ['MEET_RELEASE_STORE_FILE','MEET_RELEASE_STORE_PASSWORD','MEET_RELEASE_KEY_ALIAS','MEET_RELEASE_KEY_PASSWORD']
+def releaseValues = releaseKeys.collect { System.getenv(it) }
+def hasReleaseSigning = releaseValues.every { it }
+if (releaseValues.any { it } && !hasReleaseSigning) throw new GradleException('Incomplete MeetMe release signing environment')
 android {
+    if (hasReleaseSigning) {
+        signingConfigs {
+            release {
+                storeFile file(releaseValues[0])
+                storePassword releaseValues[1]
+                keyAlias releaseValues[2]
+                keyPassword releaseValues[3]
+            }
+        }
+    }
+
     namespace 'io.github.yogeshdev02.meetme'
     compileSdk 36
     defaultConfig {
@@ -13,6 +29,7 @@ android {
     buildFeatures { buildConfig true }
     buildTypes {
         release {
+            if (hasReleaseSigning) signingConfig signingConfigs.release
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
