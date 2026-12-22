@@ -123,3 +123,44 @@ self.addEventListener('notificationclick',event=>{
    await self.clients.openWindow(target.href)
  })())
 })
+
+// Offline-safe application shell. Only public, static HTML is cached; no profiles,
+// posts, chats, auth responses, media URLs or notification data enter this cache.
+const mmShellCache='meet-public-shell-v1';
+const mmShellRoot=new URL(self.registration.scope);
+function mmShellRequest(request){
+ if(request.method!=='GET'||request.mode!=='navigate')return false;
+ const u=new URL(request.url);
+ return u.origin===mmShellRoot.origin&&!u.search&&
+  (u.pathname===mmShellRoot.pathname||u.pathname===new URL('index.html',mmShellRoot).pathname);
+}
+async function mmFetchShell(){
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),90000);
+ try{
+  const response=await fetch(mmShellRoot.href,{credentials:'omit',cache:'no-cache',signal:controller.signal});
+  const url=new URL(response.url);
+  if(response.status!==200||url.origin!==mmShellRoot.origin||
+    ![mmShellRoot.pathname,new URL('index.html',mmShellRoot).pathname].includes(url.pathname)||
+    !(response.headers.get('content-type')||'').includes('text/html'))return null;
+  try{const cache=await caches.open(mmShellCache);await cache.put(mmShellRoot.href,response.clone())}catch{}
+  return response;
+ }catch{return null}finally{clearTimeout(timer)}
+}
+self.addEventListener('install',event=>{
+ // Best-effort initial public-shell cache, never a hard condition for worker install.
+ event.waitUntil(mmFetchShell().then(()=>{}));
+});
+self.addEventListener('fetch',event=>{
+ if(!mmShellRequest(event.request))return;
+ const network=mmFetchShell();
+ event.waitUntil(network.then(()=>{}));
+ event.respondWith((async()=>{
+  let cached=null;try{cached=await (await caches.open(mmShellCache)).match(mmShellRoot.href)}catch{}
+  if(cached){
+   let timer;
+   const fresh=await Promise.race([network,new Promise(resolve=>{timer=setTimeout(()=>resolve(null),2200)})]);
+   clearTimeout(timer);return fresh||cached;
+  }
+  return await network||new Response('<!doctype html><html lang="en"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Meet Me</title><body style="font:16px system-ui;padding:32px"><h1>Meet Me</h1><p>Connect to the internet and try again.</p><button onclick="location.reload()">Retry</button></body></html>',{status:503,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}});
+ })());
+});
