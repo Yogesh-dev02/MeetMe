@@ -28,8 +28,8 @@ function harness({storage=store(),online=true,clientError=null,server=new Map()}
   }};return q
  }};
  const code=extract('function dmLive(','function mmPendingPanel(');
- const func=new Function('be','w','Ze','document','window','navigator','mmLite','mmSlowConnection','mmOwnProfile','Sh','mmHiddenAlert','dmRead','dmPatch','dmKey','mmReadExtra','mmUnpack','mmOutboxLimit','mmReadOutbox','mmSaveOutbox','mmRemoveOutbox','mmOutboxPrefix','mmOutboxValid','mmOutboxTransient','dmCommit',code+';return dmLive')(
- be,w,client,document,window,nav,true,()=>true,async()=>({data:own}),async()=>({users:[own],rows:[...server.values()]}),()=>{},r=>({type:'text',text:r.body}),(d,r)=>({...d,rows:[r,...d.rows.filter(x=>x.id!==r.id)]}),m=>[...m].sort().join(','),x=>x,x=>x,24,h.mmReadOutbox,h.mmSaveOutbox,(u,i)=>storage.removeItem('meet-outbox-v1:'+u+':'+i),'meet-outbox-v1:',h.mmOutboxValid,h.mmOutboxTransient,h.dmCommit);
+ const func=new Function('be','w','Ze','document','window','navigator','mmLite','mmSlowConnection','mmOwnProfile','Sh','mmHiddenAlert','dmRead','dmPatch','dmKey','mmReadExtra','mmUnpack','mmOutboxLimit','mmReadOutbox','mmSaveOutbox','mmRemoveOutbox','mmOutboxPrefix','mmOutboxValid','mmOutboxTransient','dmCommit','mmReleaseAccepted',code+';return dmLive')(
+ be,w,client,document,window,nav,true,()=>true,async()=>({data:own}),async()=>({users:[own],rows:[...server.values()]}),()=>{},r=>({type:'text',text:r.body}),(d,r)=>({...d,rows:[r,...d.rows.filter(x=>x.id!==r.id)]}),m=>[...m].sort().join(','),x=>x,x=>x,24,h.mmReadOutbox,h.mmSaveOutbox,(u,i)=>storage.removeItem('meet-outbox-v1:'+u+':'+i),'meet-outbox-v1:',h.mmOutboxValid,h.mmOutboxTransient,h.dmCommit,()=>true);
  const api=func(uid,false,db,x=>{db=typeof x==='function'?x(db):x},x=>notice.push(x));
  const stop=effects[0]();
  return {api,stop,storage,server,writes,notice,h,get db(){return db},get queue(){return state[0]},event:(name)=>{nav.onLine=name==='online';listeners.get(name)?.()}};
