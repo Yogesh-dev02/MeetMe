@@ -50,6 +50,15 @@ After the first online visit, the public app shell can reopen from its service-w
 
 The automated checks cover simulated offline/reconnect, account scoping, duplicate prevention and the 2 GB memory hint. Actual 2 GB Android phone performance and delivery to a real second account have not yet been verified.
 
+## Privacy, account deletion and moderation
+
+- [Privacy policy](https://meetme-community.pages.dev/privacy/)
+- [Terms and community rules](https://meetme-community.pages.dev/community-guidelines/)
+- [Request account deletion](https://meetme-community.pages.dev/delete-account/)
+- Public support and safety contact: srivastavayogesh424@gmail.com.
+
+Members can acknowledge current terms, report posts, members and messages, or submit privacy, child-safety and account-deletion requests. The request records are protected by RLS; ordinary members see only their own requests and the designated owner has a restricted review queue. An account deletion request is manually verified and processed; submitting a request does not instantly delete an account. See [operator runbook](push/RELEASE-SAFETY.md) and [database migration](push/release-safety.sql). Real-device and live multi-account safety tests remain release gates.
+
 ## Run locally
 
 With Git and Python 3 installed, run the following commands.
