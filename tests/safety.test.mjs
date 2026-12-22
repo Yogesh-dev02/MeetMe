@@ -31,3 +31,13 @@ test('reports contain only user-entered details and reported IDs, owner review c
  assert.match(html,/row.category!=='account_deletion'&&h\('button'/);
  assert.match(html,/does not delete an account/);
 });
+
+test('server-side write gate checks authenticated member acknowledgement and leaves existing records intact',()=>{
+ const gate=fs.readFileSync(new URL('../push/release-terms-enforcement.sql',import.meta.url),'utf8');
+ assert.match(gate,/viewer uuid:=auth.uid\(\)/);
+ assert.match(gate,/a.member=viewer and a.version='2026-12-22'/);
+ assert.match(gate,/using errcode='42501'/);
+ assert.match(gate,/before insert or update on public.mm_activity/);
+ assert.match(gate,/before insert or update on public.mm_extras/);
+ assert.doesNotMatch(gate,/delete from|truncate table|drop table/i);
+});
