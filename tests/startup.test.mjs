@@ -16,8 +16,8 @@ const makeHarness=(uid='member-a')=>{
  const win={addEventListener(){},removeEventListener(){}};
  const own=()=>{queryCount++;return new Promise(r=>profileResolve=r)};
  const full=()=>{fullStarted++;return new Promise(r=>feedResolve=r)};
- const dm=new Function('be','w','Ze','document','window','navigator','mmLite','mmSlowConnection','mmOwnProfile','Sh','mmHiddenAlert','dmRead','dmPatch','dmKey','dmCommit','mmReadExtra',
- isolated('function dmLive(','function mmStartupStatus(')+';return dmLive')(be,w,Ze,doc,win,{onLine:true},true,()=>true,own,full,()=>{},r=>r,(d,r)=>d,()=>'',()=>{},x=>x);
+ const dm=new Function('be','w','Ze','document','window','navigator','mmLite','mmSlowConnection','mmOwnProfile','Sh','mmHiddenAlert','dmRead','dmPatch','dmKey','dmCommit','mmReadExtra','mmReadOutbox','mmRemoveOutbox',
+ isolated('function dmLive(','function mmStartupStatus(')+';return dmLive')(be,w,Ze,doc,win,{onLine:true},true,()=>true,own,full,()=>{},r=>r,(d,r)=>d,()=>'',()=>{},x=>x,()=>[],()=>{});
  dm(uid,false,db,next=>{db=typeof next==='function'?next(db):next;changes.push(db)},()=>{});
  cleanup=effects[0]();
  return {get db(){return db},changes,get fullStarted(){return fullStarted},get queryCount(){return queryCount},resolveOwn:r=>profileResolve(r),resolveFull:r=>feedResolve(r),stop:cleanup};
