@@ -12,6 +12,19 @@ gradlew.bat :app:assembleDebug :app:lintDebug :app:bundleRelease
 
 The APK is under `app\build\outputs\apk\debug\`; the release AAB is unsigned until you configure signing. Use **Build → Generate Signed Bundle / APK** with your existing private upload/release key. Never commit your keystore or passwords. A differently signed APK cannot update the existing install; test installation and upgrade behavior using the actual previous signing certificate.
 
+## Local signed release and real-device verification
+
+The repository includes `scripts/Build-MeetMeRelease.ps1`. On your Windows computer, install SDK Platform 36 / Build-Tools 36.0.0, set `JAVA_HOME` to JDK 17, then open PowerShell in the extracted project folder. Inspect the script before running it. It creates a private PKCS12 release keystore in your Windows user folder if one does not exist, prompts for the password locally, signs the APK/AAB, verifies the APK certificate and package/version, and prints the APK SHA-256. It does not upload the keystore, password, or build.
+
+```powershell
+.\scripts\Build-MeetMeRelease.ps1 -PreviousApk "C:\path\to\Meet-Me-1.3.apk"
+.\scripts\Test-MeetMeDevice.ps1
+```
+
+The second script is read-only and reports the connected Android phone's RAM, app version and memory snapshot. The actual camera/chat/offline/reconnect/call/notification test requires a consenting physical phone and a second test account. No actual signed release or device test is implied by these scripts. If the old APK was signed using another key, your newly signed APK **cannot** update it in place. Keep the private key backed up; do not change the public update manifest to a mismatched APK. Use a clean-install migration only with explicit user notice and consent, and test account data recovery before distribution.
+
+Keep `app/google-services.json` locally; native setup still needs the user's Firebase project and server credential.
+
 ## Android push notification setup
 
 1. Create or select the Firebase project, register the existing application ID `io.github.yogeshdev02.meetme`, and place its matching `google-services.json` in `app/` locally. Do not embed server credentials in the app. Without this file, the project can build for camera/web testing, but native push cannot work.
