@@ -44,6 +44,12 @@ The app checks [release.json](./release.json) on launch, when returning to the f
 
 The Android 1.4 release candidate builds successfully in GitHub Actions (debug APK and unsigned AAB). Firebase project creation is pending; native closed-app push, release signing and physical-device tests are not yet complete. It includes an improved photo capture/save/post flow, native Firebase notification integration, and memory-saving rendering. It is not an installed or verified store release. See [push setup](push/README.md) for native notification configuration and [Android source](https://github.com/Yogesh-dev02/MeetMe/tree/meet-me-android) for build/release checks.
 
+## Offline and low-memory behavior
+
+After the first online visit, the public app shell can reopen from its service-worker cache. An open signed-in session can continue to display previously loaded data. Text messages and new text-only posts can be queued locally (up to 24 items per account). Pending items are explicitly marked **not delivered**; the app retries when the network returns and MeetMe is open, using the same item ID to prevent duplicates. Private outgoing text is stored on the device until confirmation, removal or sign-out; received content and session tokens are not added to the offline cache. Photos, videos, songs, stories and calls still need an internet connection. The Lite feed renders eight cards per initial batch on devices reporting 2 GB RAM or a slow connection.
+
+The automated checks cover simulated offline/reconnect, account scoping, duplicate prevention and the 2 GB memory hint. Actual 2 GB Android phone performance and delivery to a real second account have not yet been verified.
+
 ## Run locally
 
 With Git and Python 3 installed, run the following commands.
