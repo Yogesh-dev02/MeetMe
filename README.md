@@ -2,7 +2,7 @@
 
 [Project overview, setup and Android guide](https://yogesh-dev02.github.io/Portfolio/projects/meetme-community/)
 
-[Web app](https://meetme-community.pages.dev/) · [Android source](https://github.com/Yogesh-dev02/MeetMe/tree/meet-me-android) · [Android test APK (internal v1.2)](./Meet-Me-1.3.apk)
+[Web app](https://meetme-community.pages.dev/) · [Public getting-started guide](https://meetme-community.pages.dev/about/) · [Android source](https://github.com/Yogesh-dev02/MeetMe/tree/meet-me-android) · [Android test APK (internal v1.2)](./Meet-Me-1.3.apk)
 
 MeetMe is a social app for sharing posts and stories, chatting with friends and making calls.
 
