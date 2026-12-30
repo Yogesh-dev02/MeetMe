@@ -49,6 +49,6 @@ test('relationship errors never fetch posts',async()=>{
 });
 test('home preview is independent of complete sync and account scoped',()=>{
  assert.match(html,/preview\?\.viewer!==uid/);
- assert.match(html,/quickFeed=mmQuickFeed\(g,f,!!Z&&!fast\.loaded\)/);
+ assert.match(html,/quickFeed=mmQuickFeed\(g,f,authReady&&!!g&&G!=='New password'&&!fast\.loaded\)/);
  assert.match(html,/S==='Home'&&V==='For you'&&quickFeed\?\.posts\.length/);
 });

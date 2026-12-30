@@ -156,11 +156,8 @@ self.addEventListener('fetch',event=>{
  event.waitUntil(network.then(()=>{}));
  event.respondWith((async()=>{
   let cached=null;try{cached=await (await caches.open(mmShellCache)).match(mmShellRoot.href)}catch{}
-  if(cached){
-   let timer;
-   const fresh=await Promise.race([network,new Promise(resolve=>{timer=setTimeout(()=>resolve(null),2200)})]);
-   clearTimeout(timer);return fresh||cached;
-  }
+  // Start from the public shell immediately. Revalidate it for the next open.
+  if(cached)return cached;
   return await network||new Response('<!doctype html><html lang="en"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Meet Me</title><body style="font:16px system-ui;padding:32px"><h1>Meet Me</h1><p>Connect to the internet and try again.</p><button onclick="location.reload()">Retry</button></body></html>',{status:503,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}});
  })());
 });
