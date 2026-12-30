@@ -301,6 +301,17 @@ public class MainActivity extends Activity {
     private void finishSave(String msg){
         runOnUiThread(()->{saving=false;Toast.makeText(this,msg,Toast.LENGTH_SHORT).show();});
     }
+    // A single selection can arrive in ClipData with no top-level data URI.
+    private static Uri pickedUri(int status, Intent intent) {
+        if (status != RESULT_OK || intent == null) return null;
+        Uri uri = intent.getData();
+        if (uri == null) {
+            ClipData clip = intent.getClipData();
+            if (clip == null || clip.getItemCount() != 1) return null;
+            uri = clip.getItemAt(0).getUri();
+        }
+        return uri != null && "content".equals(uri.getScheme()) ? uri : null;
+    }
     @Override protected void onActivityResult(int code,int status,Intent intent){
         super.onActivityResult(code,status,intent);
         if(code==77){
@@ -318,9 +329,10 @@ public class MainActivity extends Activity {
             captureFile=null;captureUri=null;return;
         }
         if(code!=PICK||result==null)return;
-        Uri data=status==RESULT_OK&&intent!=null?intent.getData():null;
-        result.onReceiveValue(data!=null && "content".equals(data.getScheme())?new Uri[]{data}:null);
+        Uri data=pickedUri(status,intent);
+        ValueCallback<Uri[]> callback=result;
         result=null;
+        callback.onReceiveValue(data==null?null:new Uri[]{data});
     }
     @Override public void onBackPressed(){
         if(web.getVisibility()!=View.VISIBLE){finish();return;}
