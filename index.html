@@ -261,11 +261,52 @@ function mmLocked(url){return typeof url==='string'&&url.startsWith(Hh)&&/^[a-f0
 const mmHomeKey='meet-home-v1',mmHomeTTL=6*60*60*1000
 let mmHomeViewer=null
 const mmFeedLinks=new Map()
+// Remember opaque IDs only. Never display another author's cached text or
+// photos. Re-read the hinted rows and all matching access rules together.
+const mmHintKey='meet-recent-ids-v1'
+function mmRecentIds(uid){
+ if(!uid||uid!==mmHomeViewer)return []
+ try{
+  const h=JSON.parse(localStorage.getItem(mmHintKey))
+  if(h?.viewer!==uid||!Array.isArray(h.ids)||!Number.isFinite(h.at)||h.at>Date.now()||Date.now()-h.at>mmHomeTTL)return []
+  return h.ids.filter(id=>typeof id==='string'&&mmUUID.test(id)).slice(0,6)
+ }catch{return []}
+}
+function mmRememberIds(uid,posts){
+ if(!uid||uid!==mmHomeViewer)return
+ try{
+  const ids=posts.filter(p=>p.kind==='post'&&typeof p.id==='string'&&mmUUID.test(p.id)).slice(0,6).map(p=>p.id)
+  if(ids.length)localStorage.setItem(mmHintKey,JSON.stringify({viewer:uid,at:Date.now(),ids}))
+  else localStorage.removeItem(mmHintKey)
+ }catch{}
+}
+function mmPrimeFeedImages(uid,posts){
+ if(!uid||uid!==mmHomeViewer)return
+ const paths=[...new Set(posts.slice(0,4).filter(p=>mmLocked(p.media)&&!Kh(p.media)&&p.media.startsWith(Hh+p.actor+'/')&&/\.(jpeg|jpg|png|webp)$/i.test(p.media))
+  .map(p=>p.media.slice(Hh.length)).filter(path=>!(mmFeedLinks.get(path)?.until>Date.now())))]
+ if(!paths.length)return
+ if(paths.length===1){mmFeedSign(paths[0]).catch(()=>{});return}
+ const batch=mmVault.createSignedUrls(paths,300).catch(()=>null)
+ for(const path of paths){
+  if(mmFeedLinks.size>=24)mmFeedLinks.delete(mmFeedLinks.keys().next().value)
+  const promise=batch.then(result=>{
+   if(uid!==mmHomeViewer)return {data:null}
+   const found=result?.data?.find(item=>item.path===path&&item.signedUrl)
+   return found?{data:found}:mmVault.createSignedUrl(path,300)
+  })
+  const entry={promise,until:Date.now()+15000}
+  mmFeedLinks.set(path,entry)
+  const clear=()=>{if(mmFeedLinks.get(path)===entry)mmFeedLinks.delete(path)}
+  promise.then(r=>{if(!r?.data?.signedUrl)clear()},clear)
+ }
+}
 function mmHomeLogin(uid){
  const next=mmUUID.test(uid)?uid:null
  if(!next||next!==mmHomeViewer)mmFeedLinks.clear()
  mmHomeViewer=next
  try{
+  const hints=localStorage.getItem(mmHintKey)
+  if(!next||hints&&!mmRecentIds(next).length)localStorage.removeItem(mmHintKey)
   const stored=localStorage.getItem(mmHomeKey)
   if(!next||stored&&JSON.parse(stored).viewer!==next)localStorage.removeItem(mmHomeKey)
   if(next)localStorage.setItem('meet-returning','1')
@@ -5454,15 +5495,21 @@ function mmStartupStatus({status,profile,auth=false,retry,loaded=false}){
 
 // A small, read-only feed preview while the complete community snapshot syncs.
 // Never use a partial snapshot as the authoritative state for interactions.
-async function mmLoadQuickFeed(client,uid,signal,showPosts){
+async function mmLoadQuickFeed(client,uid,signal,showPosts,hints=[]){
  if(!mmUUID.test(uid)||signal.aborted)return {posts:[],people:[]};
- const relationships=await client.from('mm_activity').select('id,kind,actor,target',{count:'exact'})
-  .in('kind',['follow','block']).or('actor.eq.'+uid+',target.eq.'+uid)
-  .limit(501).abortSignal(signal);
+ const ids=hints.filter(id=>typeof id==='string'&&mmUUID.test(id)).slice(0,6);
+ const relation='actor.eq.'+uid+',target.eq.'+uid
+ const query=client.from('mm_activity')
+ const relationships=await (ids.length
+  ?query.select('id,kind,actor,target,body,media,created_at',{count:'exact'})
+   .or('and(kind.in.(follow,block),or('+relation+')),and(kind.eq.post,id.in.('+ids.join(',')+'))')
+  :query.select('id,kind,actor,target',{count:'exact'}).in('kind',['follow','block']).or(relation))
+  .limit(501+ids.length).abortSignal(signal);
+ if(relationships.error&&ids.length&&!signal.aborted)return mmLoadQuickFeed(client,uid,signal,showPosts);
  if(relationships.error||signal.aborted)throw relationships.error||Error('Preview cancelled');
- const edges=relationships.data||[];
- // Fail closed if a complete audience/block set cannot be established cheaply.
- if(relationships.count!==edges.length||edges.length>500)return {posts:[],people:[]};
+ const rows=relationships.data||[],edges=rows.filter(row=>row.kind==='follow'||row.kind==='block');
+ // No preview from a partial or truncated access check, including hinted rows.
+ if(relationships.count!==rows.length||edges.length>500)return {posts:[],people:[]};
  const audience=new Set([uid]),blocked=new Set();
  for(const edge of edges){
   if(edge.kind==='follow'&&edge.target===uid&&mmUUID.test(edge.actor))audience.add(edge.actor);
@@ -5472,6 +5519,11 @@ async function mmLoadQuickFeed(client,uid,signal,showPosts){
  for(const id of blocked)audience.delete(id);
  const actors=[...audience];
  if(!actors.length||actors.length>100)return {posts:[],people:[]};
+ if(ids.length){
+  const first=rows.filter(r=>r.kind==='post'&&ids.includes(r.id)&&audience.has(r.actor)&&!blocked.has(r.actor))
+   .sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at)).slice(0,6).map(mmUnpack)
+  if(first.length)showPosts?.({posts:first,people:[]})
+ }
  const recent=await client.from('mm_activity').select('id,kind,actor,body,media,created_at')
   .eq('kind','post').in('actor',actors).order('created_at',{ascending:false})
   .order('id',{ascending:false}).limit(6).abortSignal(signal);
@@ -5494,10 +5546,12 @@ function mmQuickFeed(uid,demo,enabled){
   const timeout=setTimeout(()=>controller.abort(),mmSlowConnection()?12000:6000);
   const present=result=>{
    if(!alive||controller.signal.aborted||mmHomeViewer!==uid)return;
+   mmRememberIds(uid,result.posts);
+   mmPrimeFeedImages(uid,result.posts);
    if(result.posts.some(p=>p.actor===uid))mmHomeWrite(uid,result.posts);
    setPreview({viewer:uid,...result});
   };
-  mmLoadQuickFeed(Ze,uid,controller.signal,present).then(present).catch(()=>{}).finally(()=>clearTimeout(timeout));
+  mmLoadQuickFeed(Ze,uid,controller.signal,present,mmRecentIds(uid)).then(present).catch(()=>{}).finally(()=>clearTimeout(timeout));
   return()=>{alive=false;clearTimeout(timeout);controller.abort();setPreview(old=>old?.viewer===uid?null:old)};
  },[uid,demo,enabled]);
  if(!enabled||demo||!uid||mmHomeViewer!==uid)return null;
@@ -5530,7 +5584,11 @@ function mmStartupShell({uid,auth,page,select,status,profile,retry,logout,fast,p
 }
 function GS(){be.useEffect(()=>{navigator.serviceWorker?.register("./media-worker.js",{scope:"./"}).catch(()=>{})},[]);const[r,a]=be.useState(null),l=w.useRef(null);async function s(_,locked=false){const H=new AbortController;l.current=H,a(0);try{return await LS(_,f,a,H.signal,locked)}finally{a(null),l.current=null}}const c=r!==null&&w.createElement("div",{className:"meter",role:"status"},w.createElement("progress",{max:"100",value:r}),w.createElement("div",{className:"row"},"Uploading ",r,"%",w.createElement("button",{type:"button",onClick:()=>l.current?.abort()},"Cancel upload"))),[,h]=be.useState(0);be.useEffect(()=>{let _=setInterval(()=>h(H=>H+1),3e4);return()=>clearInterval(_)},[]);const[f,m]=be.useState(!1),[g,v]=be.useState(Ze?null:"0"),[authReady,authLoaded]=be.useState(!Ze),sessionUID=w.useRef(null),[b,p]=be.useState(()=>Ze?Rh:qS()),[S,R]=be.useState(location.hash.startsWith("#post/")?"Post":"Home"),[j,z]=be.useState(""),[L,q]=be.useState(""),[V,I]=be.useState("For you"),[le,je]=be.useState(""),[J,Q]=be.useState(null),[oe,Ie]=be.useState([]),[yt,Ne]=be.useState(""),[Ke,gn]=be.useState(!1),[jt,He]=be.useState(null),[msTheme,msChoose]=be.useState(0),[mmSong,mmSetSong]=be.useState(null),[G,te]=be.useState(location.hash.includes("type=recovery")?"New password":"Sign in"),[re,Ae]=be.useState(0),[ve,Ct]=be.useState(""),[postCollabs,setPostCollabs]=be.useState([]),[openLens,setOpenLens]=be.useState(false);be.useEffect(()=>{if(j==="Create post"||j==="Edit post")setPostCollabs(J?.collaborators||[])},[j,J?.id]);const fast=dmLive(g,f,b,next=>{if(f||sessionUID.current===g)p(next)},Ne);be.useEffect(()=>{if(!Ze||f)return;let{data:_}=Ze.auth.onAuthStateChange((H,Re)=>{if(H==="SIGNED_OUT"){try{const pref=JSON.parse(localStorage.getItem("meetAlerts"));if(pref)void mmAlertOff(pref.id);else if(navigator.userAgent.includes('MeetMeCode/'))mmNativeCommand('disable')}catch{}}const next=Re?.user.id||null;mmHomeLogin(next);if(next)document.getElementById('mmLift')?.remove();if(sessionUID.current!==next){if(sessionUID.current)mmClearOutbox(sessionUID.current);sessionUID.current=next;p(Rh)}v(next),authLoaded(true),H==="PASSWORD_RECOVERY"&&te("New password"),Re||p(Rh)});return()=>_.subscription.unsubscribe()},[f]),be.useEffect(()=>{if(!g)return;if(Ae(+localStorage.getItem("seen"+g)||0),f){localStorage.getItem(Ph)||vv(b);return}},[g,f]),be.useEffect(()=>{if(yt){let _=setTimeout(()=>Ne(""),4e3);return()=>clearTimeout(_)}},[yt]),be.useEffect(()=>{let _=H=>{!l.current&&H.key==="Escape"&&z("")};return window.addEventListener("keydown",_),()=>window.removeEventListener("keydown",_)},[]);async function We(_){if(!Ke){gn(!0);try{await _()}catch(H){Ne(H.code==="23505"?"That entry already exists. Choose a different username if editing your profile.":H.name==="QuotaExceededError"?"Demo full. Try a smaller photo or remove a post.":H.message)}finally{gn(!1)}}}function On(_){vv(_),p(_)}async function A(_,H={},Re=null,Ye=null){if(!f&&!Re&&["post","story","comment","message","reshare"].includes(_))mmRequirePolicy(g);let Lt={kind:_,actor:g,body:"",members:[],...H};if(f){let ze=Re?b.rows.filter(Ee=>Ee.id!==Re&&Ee.parent!==Re):Ye?b.rows.map(Ee=>Ee.id===Ye?{...Ee,...H}:Ee):[{...Lt,id:crypto.randomUUID(),created_at:new Date().toISOString()},...b.rows];On({...b,rows:ze})}else{let ze=Ze.from("mm_activity");if(_==="message"&&!Re&&!Ye){const row=ua(await ze.insert(Lt).select().single());fast.live.current?.receive(row);return}if(Re&&b.rows.some(x=>x.id===Re&&x.kind==='message')){ua(await ze.delete().eq('id',Re));if(fast.live.current)fast.live.current.revision++;p(old=>({...old,rows:old.rows.filter(r=>r.id!==Re)}));return}ua(await(Re?ze.delete().eq("id",Re):Ye?ze.update(H).eq("id",Ye):ze.insert(Lt))),await fast.sync()}}const B=b.rows.find(_=>_.kind==="message"&&_.members.join()===oe.join());be.useEffect(()=>{const _=document.querySelector(".chatlog");_&&(_.scrollTop=_.scrollHeight)},[B?.id,oe.join()]);const Z=b.users.find(_=>_.id===g);const quickFeed=mmQuickFeed(g,f,authReady&&!!g&&G!=='New password'&&!fast.loaded);
 be.useEffect(()=>{
- if(g&&!f&&fast.loaded&&fast.status==='ready'&&sessionUID.current===g)mmHomeWrite(g,b.rows)
+ if(g&&!f&&fast.loaded&&fast.status==='ready'&&sessionUID.current===g){
+  mmHomeWrite(g,b.rows)
+  mmRememberIds(g,mmAudience(b.rows.filter(r=>['follow','block','post'].includes(r.kind)),g).filter(r=>r.kind==='post')
+   .sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at)))
+ }
 },[g,f,fast.loaded,fast.status,b.rows]);
 const [identified,keepIdentified]=be.useState({}),directoryCache=identified.viewer===g?identified.people:[]
 function rememberId(u){keepIdentified(old=>({viewer:g,people:[u,...(old.viewer===g?old.people:[]).filter(x=>x.id!==u.id)].slice(0,60)}))}

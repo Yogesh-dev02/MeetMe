@@ -84,3 +84,38 @@ test('cached public shell resolves before a stalled refresh, uncached and privat
  assert.equal(await Promise.race([page,new Promise(r=>setImmediate(()=>r('delayed')))]),'cached HTML')
  assert.equal(requests,1);refresh('new HTML')
 })
+test('previous feed IDs and access rules return together before the latest query completes',async()=>{
+ const loader=new Function('mmUUID','mmUnpack',code('async function mmLoadQuickFeed(','function mmQuickFeed(')+';return mmLoadQuickFeed')(uuid,x=>x)
+ const blocked=id(8),stranger=id(6)
+ const rows=[{kind:'follow',actor:peer,target:uid},{kind:'follow',actor:blocked,target:uid},{kind:'block',actor:uid,target:blocked},post(8,blocked),post(6,stranger),post(2,peer),post(4,peer)]
+ const hints=[id(2),id(6),id(8),'bad)']
+ for(const complete of [true,false]){
+  let resolve,early,query
+  const steps=[{data:rows,count:rows.length+(complete?0:1)},new Promise(r=>{resolve=r})]
+  const client={from(){const q={abortSignal:()=>steps.shift(),or:s=>{query=s;return q}};for(const method of ['select','in','order','limit','eq'])q[method]=()=>q;return q}}
+  const request=loader(client,uid,new AbortController().signal,x=>early=x,hints)
+  await new Promise(r=>setImmediate(r))
+  assert(!query.includes('bad)'));assert(query.includes('kind.in.(follow,block)')&&query.includes('kind.eq.post'))
+  assert.deepEqual(early?.posts,complete?[post(2,peer)]:undefined)
+  resolve({data:[]});assert.deepEqual((await request).posts,[])
+ }
+})
+test('post ID hints exclude text and links and clear on logout',()=>{
+ const storage=new Map()
+ const api=new Function('mmUUID','localStorage',code('const mmHomeKey=','function mmPrivateSrc(')+';return {login:mmHomeLogin,remember:mmRememberIds,recent:mmRecentIds}')(uuid,{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)})
+ api.login(uid);api.remember(uid,[{...post(3,peer),media:'secret-media'},post(4),{...post(6),kind:'message'}])
+ assert.deepEqual(api.recent(uid),[id(3),id(4)])
+ assert.doesNotMatch(JSON.stringify([...storage]),/secret-media|Caption/)
+ api.login(peer);assert.deepEqual(api.recent(peer),[])
+ api.login(null);assert.equal(storage.size,0)
+})
+test('private previews share a single batch and fall back if a path is missing',async()=>{
+ const urls=['a.jpg','b.jpeg','c.png'].map(name=>peer+'/private/'+name)
+ let batches=0,singles=0
+ const vault={createSignedUrls:async paths=>{batches++;return {data:[{path:paths[1],signedUrl:'B'},{path:paths[0],signedUrl:'A'}]}},createSignedUrl:async()=>{singles++;return {data:{signedUrl:'C'}}}}
+ const api=new Function('mmUUID','mmVault','mmLocked','Kh','Hh',code('const mmHomeKey=','function mmPrivateSrc(')+';mmHomeViewer="'+uid+'";return {prime:mmPrimeFeedImages,sign:mmFeedSign}')(uuid,vault,()=>true,()=>false,'photos/')
+ const posts=urls.map((p,i)=>({...post(i+1,peer),media:'photos/'+p}))
+ api.prime(uid,posts);api.prime(uid,posts)
+ const results=await Promise.all(urls.map(api.sign));assert.deepEqual(results.map(r=>r.data.signedUrl),['A','B','C'])
+ assert.equal(batches,1);assert.equal(singles,1)
+})
