@@ -40,11 +40,17 @@ Sign in with a Google account that has access to the MeetMe property to view rep
 
 ## Android release updates
 
-The app checks [release.json](./release.json) on launch, when returning to the foreground and while open. It only offers an Android update when the published versionCode exceeds the installed version. The current file points to the existing test APK (internal 1.2/versionCode 4 despite its historic filename). Do not change it until the signed upgrade APK is uploaded and verified on the live site.
+The app checks [release.json](./release.json) on launch, when returning to the foreground and while open. An installed Android client shows an update only when the manifest has `channel: release` and a higher `versionCode` than the installed build. Browser visitors can still download a test build from the download page. The current file points to the existing test APK (internal 1.2/versionCode 4 despite its historic filename). Do not change it until the signed upgrade APK is uploaded and verified on the live site.
 
 The Android 1.4 release candidate builds successfully in GitHub Actions (debug APK and unsigned AAB). Firebase project creation is pending; native closed-app push, release signing and physical-device tests are not yet complete. It includes an improved photo capture/save/post flow, native Firebase notification integration, and memory-saving rendering. It is not an installed or verified store release. See [push setup](push/README.md) for native notification configuration and [Android source](https://github.com/Yogesh-dev02/MeetMe/tree/meet-me-android) for build/release checks.
 
-## Offline and low-memory behavior
+## Check the Android update prompt
+
+With Node.js 24, run `node --test tests/release.test.mjs` from the repository root. The [release tests](tests/release.test.mjs) simulate an older installation, a current installation and a browser visitor. They also check that the APK named in the manifest exists. Run `node --test tests/*.test.mjs` for the full web suite. Test a signed upgrade on an Android device before publishing it.
+
+## Feed startup and offline use
+
+On a repeat visit, Home can show excerpts and small thumbnails from up to three of the signed-in member’s own posts while the network request runs. This preview expires after six hours. The app also remembers up to six post IDs to request recent posts and recheck access. Other members’ text and photos need an online check before display. Signing out or switching accounts clears the previous account’s preview. See the [startup tests](tests/home-start.test.mjs) and [feed checks](tests/feed-preview.test.mjs).
 
 After the first online visit, the public app shell can reopen from its service-worker cache. An open signed-in session can continue to display previously loaded data. Text messages and new text-only posts can be queued locally (up to 24 items per account). Pending items are explicitly marked **not delivered**; the app retries when the network returns and MeetMe is open, using the same item ID to prevent duplicates. Private outgoing text is stored on the device until confirmation, removal or sign-out; received content and session tokens are not added to the offline cache. Photos, videos, songs, stories and calls still need an internet connection. The Lite feed renders eight cards per initial batch on devices reporting 2 GB RAM or a slow connection.
 
@@ -73,4 +79,4 @@ Open [localhost on port 8000](http://127.0.0.1:8000/) in your browser.
 
 ---
 
-[Yogesh Srivastava](https://github.com/Yogesh-dev02) · [Portfolio](https://yogesh-dev02.github.io/)
+[Yogesh Srivastava](https://github.com/Yogesh-dev02) · [Portfolio](https://yogesh-dev02.github.io/Portfolio/)
